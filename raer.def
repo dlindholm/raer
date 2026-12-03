@@ -1,16 +1,26 @@
 Bootstrap: docker
 From: rocker/verse:4.6.2
 
-%post
+%files
+# Copy host file into container destination path
+    sas2parquet.py /usr/local/bin/sas2parquet
 
-# Install btop etc
+%post
+# Make sure script is executable
+    chmod +x /usr/local/bin/sas2parquet
+
+# Install btop, python3 etc
     apt-get update -y
     apt-get install -y btop tmux libmagick++-dev
+    apt-get install -y --no-install-recommends python3 python3-pip python3-venv
     apt-get clean
     rm -rf /var/lib/apt/lists/*   
 
+# Install polars and polars-readstat
+    pip3 install --no-cache-dir --break-system-packages polars polars-readstat pyarrow
+
 # Define date for CRAN snapshot (to ensure reproducible R package versions)
-    WHEN='2026-11-25'
+    WHEN='2026-12-03'
 
 # Install pak first
     R -e "install.packages('pak', repos = 'https://packagemanager.posit.co/cran/__linux__/noble/${WHEN}/')"
@@ -23,7 +33,7 @@ From: rocker/verse:4.6.2
 
     pkgs <- c(
         # Data IO
-        'data.table', 'DBI', 'duckdb@2.0.0', 'arrow', 'fst', 'haven', 'iotools', 'here', 'anotherSAS7bdat',
+        'data.table', 'DBI', 'duckdb@2.0.0', 'arrow', 'fst', 'haven@>=2.6.0', 'iotools', 'here', 'anotherSAS7bdat',
 
         # Parallel processing
         'futureverse', 'parallelly', 'furrr', 'targets', 'tarchetypes', 'crew', 'mirai',
@@ -38,26 +48,25 @@ From: rocker/verse:4.6.2
         'tinyplot', 'ggplot2', 'gridExtra', 'gridGraphics', 'grImport2', 'gridSVG', 'ggeffects',
         'ggplotify', 'ggridges', 'ggforce', 'ggside', 'ggsurvfit', 'ggstats', 'ggrepel',
         'ggh4x', 'ggtext', 'ggnewscale', 'DiagrammeR', 'lemon', 'patchwork', 'dagitty', 'ggdag',
-        'ragg', 'svglite', 'systemfonts', 'textshaping', 'ggraph', 'gganimate', 'magick', 'terminalgraphics',
-        'vtree', 'ggalign',
+        'ragg', 'svglite', 'systemfonts', 'textshaping', 'ggraph', 'gganimate', 'magick', 'terminalgraphics', 'vtree', 'ggalign',
 
         # Tables
         'gtsummary', 'gt', 'gtExtras', 'DT', 'reactable', 'xtable', 'huxtable', 'flextable',
 
         # Epi tools
-        'Epi', 'popEpi', 'epiR',
+        'Epi', 'popEpi', 'epiR', 'comorbidity',
 
         # Models
         'lme4', 'glmmTMB', 'gamm4', 'msm', 
         'fixest', 'lmerTest', 'lmtest', 'sandwich', 'pbkrtest', 'emmeans', 'marginaleffects',
-        'easystats', 'butcher', 'metagam', 'flexsurv',  'sensemakr',
+        'easystats', 'butcher', 'metagam', 'flexsurv',  'sensemakr', 'rms', 'Hmisc', 'adjustedCurves',
 
         # Imputation
         'mice', 'miceadds', 'mitml', 'missRanger', 'mixgb', 
 
         # Causal inference
         'WeightIt', 'MatchIt', 'tmle', 'ltmle', 'drtmle', 'clubSandwich', 'SuperLearner', 'rbounds',
-        'EValue', 'cobalt', 'survey', 'grf', 'DoubleML',
+        'EValue', 'cobalt', 'survey', 'grf', 'DoubleML', 'gfoRmula', 'tipr',
 
         # ML/AI
         'ellmer', 'ranger', 'xgboost',
@@ -82,4 +91,5 @@ From: rocker/verse:4.6.2
     export DUCKDB_R_HOME=/opt/duckdb
 
 %test
+    sas2parquet --help
     Rscript -e "con <- DBI::dbConnect(duckdb::duckdb()); DBI::dbExecute(con, 'LOAD read_prs'); print(DBI::dbGetQuery(con, \"SELECT extension_name, install_path FROM duckdb_extensions() WHERE extension_name = 'read_prs'\"))"
